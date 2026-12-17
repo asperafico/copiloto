@@ -20,3 +20,8 @@ jest.mock(
   'react-native-safe-area-context',
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
+
+jest.mock('expo-speech', () => ({
+  speak: jest.fn((_text: string, options?: { onDone?: () => void }) => options?.onDone?.()),
+  stop: jest.fn(() => Promise.resolve()),
+}));

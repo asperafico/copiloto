@@ -22,6 +22,8 @@ export interface Profile {
   consents: Consents;
   alertGroups: Group[];
   radius: RadiusPref;
+  /** Announce places automatically when passing by. */
+  autoNarrate: boolean;
   onboarded: boolean;
 }
 
@@ -40,6 +42,7 @@ export const DEFAULT_PROFILE: Profile = {
   },
   alertGroups: ['comer', 'atracoes', 'museus', 'natureza', 'hoteis', 'compras'],
   radius: 'medio',
+  autoNarrate: true,
   onboarded: false,
 };
 

@@ -42,9 +42,13 @@ interface PlacesState {
   places: Place[];
   status: PlacesStatus;
   selectedId: string | null;
+  /** Who opened the card: the user ('manual') or an automatic narration ('auto'). */
+  selectedSource: 'manual' | 'auto';
+  selectedAt: number;
   filter: Group | 'todos';
   addPlaces: (fresh: readonly Place[], around: LatLon) => void;
-  select: (id: string | null) => void;
+  select: (id: string | null, source?: 'manual' | 'auto') => void;
+  setPlaces: (places: readonly Place[]) => void;
   setStatus: (status: PlacesStatus) => void;
   setFilter: (filter: Group | 'todos') => void;
 }
@@ -53,10 +57,14 @@ export const usePlacesStore = create<PlacesState>()((set) => ({
   places: [],
   status: 'waiting-location',
   selectedId: null,
+  selectedSource: 'manual',
+  selectedAt: 0,
   filter: 'todos',
   addPlaces: (fresh, around) =>
     set((state) => ({ places: mergePlaces(state.places, fresh, around) })),
-  select: (selectedId) => set({ selectedId }),
+  select: (selectedId, source = 'manual') =>
+    set({ selectedId, selectedSource: source, selectedAt: Date.now() }),
+  setPlaces: (places) => set({ places: [...places], selectedId: null }),
   setStatus: (status) => set({ status }),
   setFilter: (filter) => set({ filter }),
 }));

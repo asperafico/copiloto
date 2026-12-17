@@ -1,17 +1,9 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { storage } from '@/lib/storage';
+import { zustandStorage } from '@/lib/storage';
 
 import { DEFAULT_PROFILE, type Profile } from './types';
-
-const mmkvStorage: StateStorage = {
-  getItem: (name) => storage.getString(name) ?? null,
-  setItem: (name, value) => storage.set(name, value),
-  removeItem: (name) => {
-    storage.remove(name);
-  },
-};
 
 interface ProfileState {
   profile: Profile;
@@ -38,7 +30,7 @@ export const useProfileStore = create<ProfileState>()(
     }),
     {
       name: 'profile',
-      storage: createJSONStorage(() => mmkvStorage),
+      storage: createJSONStorage(() => zustandStorage),
       merge: (persisted, current) => ({
         ...current,
         profile: {

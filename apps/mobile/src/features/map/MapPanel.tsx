@@ -4,15 +4,31 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDrivingStore } from '@/features/driving/store';
 import { MEALS, type MealKey } from '@/features/meals/meals';
+import { handleVoiceCommand } from '@/features/narration/actions';
+import { useNarrationStore } from '@/features/narration/store';
+import { useVoiceInput } from '@/features/narration/useVoiceInput';
 import { usePlacesStore } from '@/features/places/store';
 import { CATS, isFoodPlace, type Place } from '@/features/places/types';
+import { useProfileStore } from '@/features/profile/store';
+import { DEMO_ROUTE } from '@/features/simulator/demoData';
+import { useSimulatorStore } from '@/features/simulator/store';
 import { env } from '@/lib/env';
 import { colors, spacing } from '@/theme';
 
 import { useLocationStore } from './locationStore';
 
 if (env.mapboxToken) void Mapbox.setAccessToken(env.mapboxToken);
+
+const DEMO_LINE = {
+  type: 'Feature' as const,
+  properties: {},
+  geometry: {
+    type: 'LineString' as const,
+    coordinates: DEMO_ROUTE.points.map(([lat, lon]) => [lon, lat]),
+  },
+};
 
 interface Props {
   places: readonly Place[];
@@ -30,9 +46,21 @@ export function MapPanel({ places, meal, bottomInset = 0 }: Props) {
   const speed = useLocationStore((s) => s.speed);
   const hasFix = useLocationStore((s) => s.position !== null);
   const selectedId = usePlacesStore((s) => s.selectedId);
+  const selectedSource = usePlacesStore((s) => s.selectedSource);
   const select = usePlacesStore((s) => s.select);
-  // While a place is open the camera stays on it; following resumes when the card closes.
-  const following = follow && !selectedId && permission === 'granted';
+  const simulating = useSimulatorStore((s) => s.active);
+  const simPosition = useLocationStore((s) => (simulating ? s.position : null));
+  const simHeading = useLocationStore((s) => (simulating ? s.heading : 0));
+  const driving = useDrivingStore((s) => s.driving);
+  const setDriving = useDrivingStore((s) => s.setDriving);
+  const street = useNarrationStore((s) => s.street);
+  const autoNarrate = useProfileStore((s) => s.profile.autoNarrate);
+  const updateProfile = useProfileStore((s) => s.update);
+  const voice = useVoiceInput(handleVoiceCommand);
+  const located = simulating || permission === 'granted';
+  // A place opened by hand holds the camera; a narrated one keeps following the car.
+  const manualOpen = selectedId !== null && selectedSource !== 'auto';
+  const following = follow && !manualOpen && located;
 
   const shape = useMemo(
     () => ({
@@ -53,7 +81,7 @@ export function MapPanel({ places, meal, bottomInset = 0 }: Props) {
   );
 
   useEffect(() => {
-    if (!selectedId) return;
+    if (!selectedId || selectedSource === 'auto') return;
     const place = places.find((p) => p.id === selectedId);
     if (!place) return;
     camera.current?.setCamera({
@@ -61,7 +89,7 @@ export function MapPanel({ places, meal, bottomInset = 0 }: Props) {
       zoomLevel: 16,
       animationDuration: 600,
     });
-  }, [selectedId, places]);
+  }, [selectedId, selectedSource, places]);
 
   if (!env.mapboxToken) {
     return (
@@ -94,8 +122,21 @@ export function MapPanel({ places, meal, bottomInset = 0 }: Props) {
           // Keeps the car in the upper third so the road ahead and the card fit.
           followPadding={{ paddingTop: insets.top + 40, paddingBottom: 120 + bottomInset }}
         />
-        {permission === 'granted' ? (
-          <Mapbox.LocationPuck puckBearingEnabled puckBearing="course" />
+        {simPosition ? (
+          <Mapbox.CustomLocationProvider
+            coordinate={[simPosition[1], simPosition[0]]}
+            heading={simHeading}
+          />
+        ) : null}
+        {located ? <Mapbox.LocationPuck puckBearingEnabled puckBearing="course" /> : null}
+        {simulating ? (
+          <Mapbox.ShapeSource id="demo-route" shape={DEMO_LINE}>
+            <Mapbox.LineLayer
+              id="demo-route-line"
+              belowLayerID="place-pins"
+              style={{ lineColor: colors.accent, lineWidth: 4, lineOpacity: 0.7, lineCap: 'round' }}
+            />
+          </Mapbox.ShapeSource>
         ) : null}
         <Mapbox.ShapeSource
           id="places"
@@ -121,27 +162,74 @@ export function MapPanel({ places, meal, bottomInset = 0 }: Props) {
       </Mapbox.MapView>
 
       <View style={[styles.header, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
-        <View style={styles.chips} pointerEvents="none">
+        <View style={styles.chips} pointerEvents="box-none">
           <Text style={styles.chip}>
             {info.emoji} {info.short}
           </Text>
           {speed > 2 ? <Text style={styles.chip}>🚗 {Math.round(speed * 3.6)} km/h</Text> : null}
-          {permission === 'denied' ? <Text style={styles.chip}>📍 GPS desligado</Text> : null}
-          {permission === 'granted' && !hasFix ? (
-            <Text style={styles.chip}>📍 Aguardando GPS…</Text>
+          {street ? (
+            <Text style={styles.chip} numberOfLines={1}>
+              {street}
+            </Text>
           ) : null}
-        </View>
-        <Link href="/ajustes" asChild>
           <Pressable
-            style={styles.round}
-            accessibilityRole="button"
-            accessibilityLabel="Ajustes"
+            onPress={() => updateProfile({ autoNarrate: !autoNarrate })}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: autoNarrate }}
+            accessibilityLabel="Narração automática"
             hitSlop={8}
           >
-            <Text style={styles.roundText}>⚙️</Text>
+            <Text style={[styles.chip, !autoNarrate && styles.chipOff]}>
+              {autoNarrate ? '🗣️ Narração ligada' : '🔇 Narração desligada'}
+            </Text>
           </Pressable>
-        </Link>
+          {!simulating && permission === 'denied' ? (
+            <Text style={styles.chip}>📍 GPS desligado</Text>
+          ) : null}
+          {!simulating && permission === 'granted' && !hasFix ? (
+            <Text style={styles.chip}>📍 Aguardando GPS…</Text>
+          ) : null}
+          {!driving && speed > 4 ? (
+            <Text style={[styles.chip, styles.chipHint]}>Dirigindo? Toque em 🚗</Text>
+          ) : null}
+        </View>
+        <View style={styles.side}>
+          {driving ? null : (
+            <Link href="/ajustes" asChild>
+              <Pressable
+                style={styles.round}
+                accessibilityRole="button"
+                accessibilityLabel="Ajustes"
+                hitSlop={8}
+              >
+                <Text style={styles.roundText}>⚙️</Text>
+              </Pressable>
+            </Link>
+          )}
+          <Pressable
+            style={[styles.round, driving && styles.roundOn]}
+            onPress={() => setDriving(!driving)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: driving }}
+            accessibilityLabel="Modo direção"
+            hitSlop={8}
+          >
+            <Text style={styles.roundText}>🚗</Text>
+          </Pressable>
+        </View>
       </View>
+
+      {driving ? (
+        <Pressable
+          style={[styles.mic, voice.listening && styles.micOn]}
+          onPress={voice.toggle}
+          accessibilityRole="button"
+          accessibilityLabel={voice.listening ? 'Parar de ouvir' : 'Falar com o copiloto'}
+        >
+          <Text style={styles.micText}>🎙️</Text>
+          <Text style={styles.micLabel}>{voice.listening ? 'Ouvindo…' : 'Falar'}</Text>
+        </Pressable>
+      ) : null}
 
       <Pressable
         style={[styles.round, styles.recenter, following && styles.roundActive]}
@@ -180,6 +268,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     fontSize: 13,
     fontWeight: '600',
+    maxWidth: 220,
   },
   round: {
     width: 48,
@@ -190,6 +279,27 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(11,18,32,0.9)',
   },
   roundActive: { borderWidth: 2, borderColor: colors.accent },
+  roundOn: { backgroundColor: colors.accent },
+  side: { gap: spacing.sm, marginLeft: spacing.sm },
+  chipOff: { color: colors.muted },
+  chipHint: { backgroundColor: colors.accent },
+  mic: {
+    position: 'absolute',
+    left: spacing.md,
+    bottom: spacing.md,
+    minWidth: 96,
+    height: 72,
+    borderRadius: 36,
+    paddingHorizontal: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.accent,
+  },
+  micOn: { backgroundColor: colors.bad },
+  micText: { fontSize: 28 },
+  micLabel: { color: colors.text, fontSize: 18, fontWeight: '800' },
   roundText: { color: colors.text, fontSize: 20 },
   recenter: { position: 'absolute', right: spacing.md, bottom: spacing.md },
 });

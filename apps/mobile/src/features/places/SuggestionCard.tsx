@@ -1,12 +1,17 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDrivingStore } from '@/features/driving/store';
 import { isDrivingSpeed, useLocationStore } from '@/features/map/locationStore';
 import { isOpenNow, mealIntro, MEALS } from '@/features/meals/meals';
 import { useMealPromptStore } from '@/features/meals/promptStore';
+import { dismissCard, saveToTrip } from '@/features/narration/actions';
+import { SIDE_BADGE } from '@/features/narration/narration';
+import { useNarrationStore } from '@/features/narration/store';
 import { useProfileStore } from '@/features/profile/store';
 import type { Ranked } from '@/features/ranking/score';
 import type { RankingContext } from '@/features/ranking/useRanking';
+import { useTripStore } from '@/features/trip/store';
 import { dist } from '@/lib/geo';
 import { colors, spacing } from '@/theme';
 
@@ -26,7 +31,9 @@ interface Props {
  */
 export function SuggestionCard({ ranking }: Props) {
   const insets = useSafeAreaInsets();
-  const driving = useLocationStore((s) => isDrivingSpeed(s.speed));
+  const fast = useLocationStore((s) => isDrivingSpeed(s.speed));
+  const drivingMode = useDrivingStore((s) => s.driving);
+  const driving = fast || drivingMode;
   const selectedId = usePlacesStore((s) => s.selectedId);
   const select = usePlacesStore((s) => s.select);
   const openMeal = useMealPromptStore((s) => s.open);
@@ -40,12 +47,7 @@ export function SuggestionCard({ ranking }: Props) {
   if (selected) {
     return (
       <View style={containerStyle}>
-        <PlaceDetail
-          place={selected}
-          ranking={ranking}
-          driving={driving}
-          onClose={() => select(null)}
-        />
+        <PlaceDetail place={selected} ranking={ranking} driving={driving} onClose={dismissCard} />
       </View>
     );
   }
@@ -79,7 +81,7 @@ export function SuggestionCard({ ranking }: Props) {
           ))}
         </View>
         <View style={styles.buttons}>
-          <BigButton label="Agora não" driving={driving} onPress={closeMeal} />
+          <BigButton label="Agora não" driving={driving} onPress={dismissCard} />
           {driving ? null : (
             <BigButton
               label="Não sugerir comida"
@@ -113,8 +115,11 @@ function PlaceDetail({
   const cat = CATS[place.cat];
   const distance = ranking.position ? dist(ranking.position, [place.lat, place.lon]) : null;
   const closed = isOpenNow(place.hours, ranking.now) === false;
+  const narration = useNarrationStore((s) => (s.current?.placeId === place.id ? s.current : null));
+  const saved = useTripStore((s) => s.items.some((item) => item.id === place.id));
   return (
     <>
+      {narration ? <Text style={styles.badge}>{SIDE_BADGE[narration.side]}</Text> : null}
       {driving ? null : <PlacePhoto place={place} style={styles.hero} emojiSize={48} />}
       <Text style={styles.title} numberOfLines={2}>
         {cat.emoji} {place.name}
@@ -124,13 +129,22 @@ function PlaceDetail({
         {place.rating ? ` · ★ ${place.rating.toFixed(1).replace('.', ',')}` : ''}
       </Text>
       {closed ? <Text style={styles.closed}>Fechado agora</Text> : null}
-      {!driving && place.desc ? (
-        <Text style={styles.desc} numberOfLines={4}>
-          {place.desc}
+      {!driving && (narration?.text ?? place.desc) ? (
+        <Text style={styles.desc} numberOfLines={5}>
+          {narration?.text ?? place.desc}
         </Text>
       ) : null}
       <View style={styles.buttons}>
         <BigButton label="Agora não" driving={driving} onPress={onClose} />
+        <BigButton
+          label={saved ? '✓ No roteiro' : '+ Roteiro'}
+          primary={!saved}
+          driving={driving}
+          onPress={() => {
+            saveToTrip(place);
+            onClose();
+          }}
+        />
       </View>
     </>
   );
@@ -173,15 +187,22 @@ function BigButton({
   onPress,
   driving,
   ghost,
+  primary,
 }: {
   label: string;
   onPress: () => void;
   driving: boolean;
   ghost?: boolean;
+  primary?: boolean;
 }) {
   return (
     <Pressable
-      style={[styles.button, driving && styles.buttonDriving, ghost && styles.buttonGhost]}
+      style={[
+        styles.button,
+        driving && styles.buttonDriving,
+        ghost && styles.buttonGhost,
+        primary && styles.buttonPrimary,
+      ]}
       onPress={onPress}
       accessibilityRole="button"
     >
@@ -233,6 +254,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   buttonDriving: { minHeight: 68 },
+  buttonPrimary: { backgroundColor: colors.accent },
+  badge: {
+    alignSelf: 'flex-start',
+    color: colors.text,
+    backgroundColor: colors.accent,
+    borderRadius: 999,
+    overflow: 'hidden',
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: spacing.sm,
+  },
   buttonGhost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border },
   buttonText: { color: colors.text, fontSize: 15, fontWeight: '700' },
   buttonTextDriving: { fontSize: 20 },

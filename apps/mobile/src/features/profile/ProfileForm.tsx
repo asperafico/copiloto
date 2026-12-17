@@ -12,7 +12,7 @@ import {
   type Consents,
 } from './types';
 
-function Chips<T extends string | number>({
+export function Chips<T extends string | number>({
   options,
   isSelected,
   onPress,

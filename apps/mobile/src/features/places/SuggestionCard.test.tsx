@@ -1,11 +1,14 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { act } from 'react';
 
 import { useLocationStore } from '@/features/map/locationStore';
+import { useDrivingStore } from '@/features/driving/store';
 import { useMealPromptStore } from '@/features/meals/promptStore';
+import { useNarrationStore } from '@/features/narration/store';
 import { DEFAULT_PROFILE } from '@/features/profile/types';
 import { mealOptions, ranked } from '@/features/ranking/score';
 import type { RankingContext } from '@/features/ranking/useRanking';
+import { useTripStore } from '@/features/trip/store';
 
 import { usePlacesStore } from './store';
 import { SuggestionCard } from './SuggestionCard';
@@ -36,6 +39,9 @@ beforeEach(() => {
     usePlacesStore.setState({ places, selectedId: null });
     useMealPromptStore.setState({ lastMeal: null, open: null });
     useLocationStore.setState({ speed: 0 });
+    useDrivingStore.setState({ driving: false });
+    useNarrationStore.getState().resetTrip();
+    useTripStore.getState().clear();
   });
 });
 
@@ -76,5 +82,48 @@ describe('SuggestionCard', () => {
     await view.rerender(<SuggestionCard ranking={ranking} />);
     expect(screen.queryByText('Massa fresca.')).toBeNull();
     expect(screen.getByText('Agora não')).toBeTruthy();
+  });
+
+  it('uses the large layout in driving mode even when stopped', async () => {
+    act(() => {
+      usePlacesStore.getState().select('a');
+      useDrivingStore.setState({ driving: true });
+    });
+    await render(<SuggestionCard ranking={ranking} />);
+    expect(screen.queryByText('Massa fresca.')).toBeNull();
+    expect(screen.getByText('+ Roteiro')).toBeTruthy();
+  });
+
+  it('shows the side and the narration of an announced place', async () => {
+    act(() => {
+      useNarrationStore.getState().announce({
+        placeId: 'a',
+        side: 'direita',
+        text: 'Olhe para a sua direita: você está passando pelo Cantina A.',
+        clockMs: 0,
+        log: { time: '12:00', name: 'Cantina A', side: 'direita' },
+      });
+      usePlacesStore.getState().select('a', 'auto');
+    });
+    await render(<SuggestionCard ranking={ranking} />);
+    expect(screen.getByText('➡ à direita')).toBeTruthy();
+    expect(screen.getByText(/Olhe para a sua direita/)).toBeTruthy();
+  });
+
+  it('adds to the trip only when the user taps "+ Roteiro"', async () => {
+    act(() => usePlacesStore.getState().select('a'));
+    await render(<SuggestionCard ranking={ranking} />);
+    expect(useTripStore.getState().items).toHaveLength(0);
+    fireEvent.press(screen.getByText('+ Roteiro'));
+    expect(useTripStore.getState().items.map((p) => p.id)).toEqual(['a']);
+    expect(usePlacesStore.getState().selectedId).toBeNull();
+  });
+
+  it('"Agora não" closes the card without saving', async () => {
+    act(() => usePlacesStore.getState().select('a'));
+    await render(<SuggestionCard ranking={ranking} />);
+    fireEvent.press(screen.getByText('Agora não'));
+    expect(usePlacesStore.getState().selectedId).toBeNull();
+    expect(useTripStore.getState().items).toHaveLength(0);
   });
 });

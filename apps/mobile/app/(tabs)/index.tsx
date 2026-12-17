@@ -1,6 +1,8 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { dayPart, isSuggestable, MEALS } from '@/features/meals/meals';
+import { SIDE_BADGE } from '@/features/narration/narration';
+import { useNarrationStore } from '@/features/narration/store';
 import { PlaceRow } from '@/features/places/PlaceRow';
 import { PlacesStatusNotice } from '@/features/places/PlacesStatusNotice';
 import { usePlacesStore } from '@/features/places/store';
@@ -13,6 +15,7 @@ export default function NowScreen() {
   const status = usePlacesStore((s) => s.status);
   const ranking = useRanking();
   const select = usePlacesStore((s) => s.select);
+  const log = useNarrationStore((s) => s.log);
   const { meal, hour, now } = ranking;
   const info = MEALS[meal];
 
@@ -63,6 +66,16 @@ export default function NowScreen() {
               {rows(hotels)}
             </>
           ) : null}
+          {log.length ? (
+            <>
+              <Text style={styles.heading}>🗣️ Narrações recentes</Text>
+              {log.slice(0, 8).map((entry, i) => (
+                <Text key={`${entry.time}-${entry.name}-${i}`} style={styles.logRow}>
+                  {entry.time} · {entry.name} · {SIDE_BADGE[entry.side]}
+                </Text>
+              ))}
+            </>
+          ) : null}
         </>
       ) : null}
     </ScrollView>
@@ -82,5 +95,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
+  logRow: { color: colors.muted, fontSize: 14, paddingVertical: 4 },
   empty: { color: colors.muted, fontSize: 14, paddingVertical: spacing.sm },
 });

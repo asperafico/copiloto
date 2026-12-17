@@ -3,6 +3,8 @@ import { Redirect, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
+import '@/features/map/backgroundTask';
+import { startNarrationEngine } from '@/features/narration/engine';
 import { useProfileStore } from '@/features/profile/store';
 import { startSession } from '@/lib/session';
 import { colors } from '@/theme';
@@ -13,6 +15,7 @@ export default function RootLayout() {
   const pathname = usePathname();
 
   useEffect(() => startSession(), []);
+  useEffect(() => startNarrationEngine(), []);
 
   return (
     <QueryClientProvider client={queryClient}>

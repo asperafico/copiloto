@@ -20,3 +20,12 @@ export function setJSON(key: string, value: unknown): void {
 export function removeKey(key: string): void {
   storage.remove(key);
 }
+
+/** Adapter for zustand's `persist` middleware. */
+export const zustandStorage = {
+  getItem: (name: string): string | null => storage.getString(name) ?? null,
+  setItem: (name: string, value: string): void => storage.set(name, value),
+  removeItem: (name: string): void => {
+    storage.remove(name);
+  },
+};

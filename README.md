@@ -49,3 +49,13 @@ Para testar localmente: `supabase functions serve --env-file supabase/.env.local
 No app entram apenas `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` e
 `EXPO_PUBLIC_MAPBOX_TOKEN`. As chaves secretas (`GOOGLE_PLACES_API_KEY`, `ANTHROPIC_API_KEY`) ficam
 somente nos secrets das Edge Functions do Supabase.
+
+## Narração e modo direção (Fase 2)
+
+- Narração por lado (SPEC §4) em `apps/mobile/src/features/narration/`; o motor roda a cada
+  atualização de GPS, fora do React, para funcionar também com a tela apagada.
+- Modo direção (botão 🚗): mapa em tela cheia, botões grandes, tela sempre acesa, microfone e
+  GPS em segundo plano (se o usuário consentiu).
+- Simulador de rota em **Ajustes → Abrir o simulador (LAX → hotel)**.
+- Passo a passo para testar no celular: [`docs/GUIA-DE-TESTE.md`](docs/GUIA-DE-TESTE.md).
+- A configuração do app agora fica em `apps/mobile/app.json` (antes `app.config.ts`).
