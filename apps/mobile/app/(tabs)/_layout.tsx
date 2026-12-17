@@ -1,14 +1,24 @@
 import { Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { MapPlaceholder } from '@/components/MapPlaceholder';
+import { MapPanel } from '@/features/map/MapPanel';
+import { useLocationTracking } from '@/features/map/useLocationTracking';
+import { useMealPrompt } from '@/features/meals/useMealPrompt';
+import { SuggestionCard } from '@/features/places/SuggestionCard';
+import { usePlacesSync } from '@/features/places/usePlacesSync';
+import { useRanking } from '@/features/ranking/useRanking';
 import { colors } from '@/theme';
 
 /** Map fixed on top, tabbed panel below (same layout as the prototype). */
 export default function TabsLayout() {
+  useLocationTracking();
+  usePlacesSync();
+  const ranking = useRanking();
+  useMealPrompt(ranking);
+
   return (
     <View style={styles.root}>
-      <MapPlaceholder />
+      <MapPanel places={ranking.places} meal={ranking.meal} />
       <View style={styles.sheet}>
         <Tabs
           screenOptions={{
@@ -30,6 +40,7 @@ export default function TabsLayout() {
           <Tabs.Screen name="voce" options={{ title: 'Você' }} />
         </Tabs>
       </View>
+      <SuggestionCard ranking={ranking} />
     </View>
   );
 }

@@ -1,19 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Redirect, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 
-import { ensureSession } from '@/lib/supabase';
+import { useProfileStore } from '@/features/profile/store';
+import { startSession } from '@/lib/session';
 import { colors } from '@/theme';
 
 export default function RootLayout() {
   const [queryClient] = useState(() => new QueryClient());
+  const onboarded = useProfileStore((s) => s.profile.onboarded);
+  const pathname = usePathname();
 
-  useEffect(() => {
-    ensureSession().catch((error: unknown) => {
-      console.warn('Falha ao iniciar a sessão no Supabase', error);
-    });
-  }, []);
+  useEffect(() => startSession(), []);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -26,8 +25,10 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
         <Stack.Screen name="ajustes" options={{ title: 'Ajustes', presentation: 'modal' }} />
       </Stack>
+      {!onboarded && pathname !== '/onboarding' ? <Redirect href="/onboarding" /> : null}
     </QueryClientProvider>
   );
 }

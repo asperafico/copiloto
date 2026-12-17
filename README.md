@@ -29,6 +29,21 @@ pnpm start                                     # abra o development build no cel
 | `pnpm test`      | Jest (lógica pura e componentes) |
 | `pnpm format`    | Formata o código                 |
 
+## Edge Functions (Fase 1)
+
+```bash
+supabase secrets set GOOGLE_PLACES_API_KEY=...   # opcional: sem ela, usa OpenStreetMap
+supabase db push                                 # aplica as migrations no projeto
+supabase functions deploy places
+supabase functions deploy photos
+```
+
+- `places`: lugares próximos (Google Places API New; fallback Overpass), com cache por região na
+  tabela `places`. `PLACES_CACHE_HOURS` (padrão 24) controla a validade do cache.
+- `photos`: redireciona para a foto do lugar sem expor a chave.
+
+Para testar localmente: `supabase functions serve --env-file supabase/.env.local`.
+
 ## Chaves
 
 No app entram apenas `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` e

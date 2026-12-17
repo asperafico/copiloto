@@ -24,6 +24,16 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       monochromeImage: './assets/android-icon-monochrome.png',
     },
   },
-  plugins: ['expo-router'],
+  plugins: [
+    'expo-router',
+    '@rnmapbox/maps',
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission:
+          'O Copiloto usa a sua localização para mostrar restaurantes, atrações e hotéis perto de você.',
+      },
+    ],
+  ],
   experiments: { typedRoutes: true },
 });
