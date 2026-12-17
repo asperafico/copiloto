@@ -1,0 +1,13 @@
+# Local Supabase stack: `supabase start` / `supabase db reset`.
+project_id = "copiloto-viagem"
+
+[api]
+schemas = ["public"]
+
+[db]
+major_version = 17
+
+[auth]
+enable_signup = true
+# The app signs in anonymously on first launch so RLS has a user_id.
+enable_anonymous_sign_ins = true
